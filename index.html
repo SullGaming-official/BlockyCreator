@@ -16,7 +16,6 @@ input{padding:8px;font:inherit;margin:4px}.grid{display:flex;flex-wrap:wrap;gap:
 </style></head><body><div id="ui"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-/* ===== FIREBASE (same project + accounts as Blocky.html) ===== */
 const $=s=>document.querySelector(s),
 id=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6),cv=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c},esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),
 em=u=>u.toLowerCase()+'@blocky.app';
@@ -103,8 +102,13 @@ if(PF){PF.saved=PF.saved||[];PF.saved.push(it);if(T.k=='skin'){PF.os=PF.os||[];P
 alert('Saved locally! You can sell it from the Sell menu.');go('main')}
 SC.sell=()=>{if(PF)syncSavedLists();const list=PF?PF.saved:readLocalSaved(me);return X()+`<div class=top>🪙 ${PF?PF.coins:0} BlockCoins</div><h2>Your saved items</h2><div class=grid>`+(list.map(i=>`<div class=card onclick="pub('${i.id}')"><img src="${i.data}" style="width:${i.k=='skin'?128:80}px"><br>${esc(i.n)}${i.s?' ('+i.s+')':''}</div>`).join('')||'<p>Nothing saved yet</p>')+`</div><div id=md></div>`};
 function pub(i){const list=PF?PF.saved:readLocalSaved(me),it=list.find(a=>a.id==i);if(!it)return;$('#md').innerHTML=`<div class=modal><img src="${it.data}" style="width:128px"><h3>${esc(it.n)}</h3>Price in BlockCoins <input id=pr type=number min=0 value=10 style="width:90px"><button class=b onclick="pb('${i}')">Publish</button><button class=b onclick="$('#md').innerHTML=''">Cancel</button></div>`}
-async function pb(i){const p=Math.max(0,Math.floor($('#pr').value)||0),list=PF?PF.saved:readLocalSaved(me),it=list.find(a=>a.id==i);if(!it)return;try{const r=FB.doc(FB.db,'market',i);if((await FB.getDoc(r)).exists()){alert('Already published');return}
-await FB.setDoc(r,JSON.parse(JSON.stringify({...it,p,by:me})))}catch(e){console.error(e);return alert('Could not publish ('+(e.code||'error')+')')}alert('Published to the Blocky marketplace!');go('sell')}
+async function pb(i){if(!FB||!me)return alert('Sign in with your Blocky account first to publish to the marketplace.');
+const p=Math.max(0,Math.floor($('#pr').value)||0),list=PF?PF.saved:readLocalSaved(me),it=list.find(a=>a.id==i);if(!it)return;
+try{const r=FB.doc(FB.db,'market',i);if((await FB.getDoc(r)).exists()){alert('Already published');return}
+const listing={id:it.id,k:it.k,n:it.n,data:it.data,p,by:me,createdAt:Date.now()};
+if(it.k=='acc')Object.assign(listing,{s:it.s,w:it.w,h:it.h});
+await FB.setDoc(r,JSON.parse(JSON.stringify(listing)))}catch(e){console.error(e);return alert('Could not publish ('+(e.code||'error')+')')}
+alert('Published to the Blocky marketplace! Other players can now buy it.');go('sell')}
 (async()=>{go('load');try{await initFB()}catch(e){console.error(e);go('login');return alert('Could not connect to Firebase.')}
 try{const u=await FB.authReady;if(u&&me&&u.email==em(me)&&await loadProfile())return go('main')}catch(e){console.error(e)}go('login')})();
 </script>
