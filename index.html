@@ -15,18 +15,30 @@ input{padding:8px;font:inherit;margin:4px}.grid{display:flex;flex-wrap:wrap;gap:
 .modal{position:fixed;inset:0;background:#000a;padding-top:15vh}
 </style></head><body><div id="ui"></div>
 <script>
-/* ===== DATA LAYER (swap L/S for Firebase later; same format as Blocky.html) ===== */
-const $=s=>document.querySelector(s),K='blocky_v1',L=()=>JSON.parse(localStorage[K]||'{"u":{},"m":[],"w":[]}'),S=d=>localStorage[K]=JSON.stringify(d),
-id=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6),cv=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c},esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-let me=localStorage.blocky_me||'',T={},D,PW,PH,PS,erase=0,color='#d33',down=0;const U=()=>L().u[me],ui=$('#ui'),upd=f=>{const d=L();f(d,d.u[me]);S(d)};
+/* ===== FIREBASE (same project + accounts as Blocky.html) ===== */
+const $=s=>document.querySelector(s),
+id=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6),cv=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c},esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),
+em=u=>u.toLowerCase()+'@blocky.app';
+let FB=null,PF=null,me=localStorage.blocky_me||'',T={},D,PW,PH,PS,erase=0,color='#d33',down=0;const ui=$('#ui');
+async function initFB(){const V='https://www.gstatic.com/firebasejs/10.14.1/',[{initializeApp},A,F]=await Promise.all(['app','auth','firestore'].map(n=>import(V+'firebase-'+n+'.js')));
+const app=initializeApp({apiKey:"AIzaSyAZSVGgc8uWtSVuoIIhj_PoleUSrTycdEE",authDomain:"blocky-sg.firebaseapp.com",projectId:"blocky-sg",storageBucket:"blocky-sg.firebasestorage.app",messagingSenderId:"745763524179",appId:"1:745763524179:web:67a9d9857da9715c3fc0a6"});
+const auth=A.getAuth(app),db=F.getFirestore(app),authReady=new Promise(r=>{const un=A.onAuthStateChanged(auth,u=>{un();r(u)})});
+FB={auth,db,authReady,doc:F.doc,collection:F.collection,getDoc:F.getDoc,getDocs:F.getDocs,setDoc:F.setDoc,updateDoc:F.updateDoc,signIn:A.signInWithEmailAndPassword,signOut:A.signOut}}
+async function findName(u){const s=await FB.getDoc(FB.doc(FB.db,'users',u));if(s.exists())return u;const all=await FB.getDocs(FB.collection(FB.db,'users')),f=all.docs.find(x=>x.id.toLowerCase()==u.toLowerCase());return f?f.id:null}
+async function loadProfile(){const s=await FB.getDoc(FB.doc(FB.db,'users',me));PF=s.exists()?s.data():null;if(PF){PF.saved=PF.saved||[];PF.os=PF.os||[]}return PF}
 const SL={Hat:[10,5,3,0],Jacket:[10,12,3,11],Pants:[8,12,4,23],Backpack:[6,8,10,13]},img=s=>new Promise(r=>{const i=new Image;i.onload=()=>r(i);i.src=s});
 async function paint(c,sk,sc){c.width=16*sc;c.height=35*sc;const x=c.getContext('2d');x.imageSmoothingEnabled=false;x.scale(sc,sc);const k=await img(sk),d=(sx,sy,sw,sh,dx,dy)=>x.drawImage(k,sx,sy,sw,sh,dx,dy,sw,sh);
 d(8,8,8,8,4,3);d(20,20,8,12,4,11);d(44,20,4,12,0,11);d(44,20,4,12,12,11);d(4,20,4,12,4,23);d(4,20,4,12,8,23)}
 const X=(t='main')=>`<button class="b s x" onclick="go('${t}')">X</button>`,SC={};
 function go(s,p){ui.innerHTML=SC[s](p);if(s=='pt')start()}
-SC.login=()=>`<h1>Blocky Creator</h1><p>Use the account you made in Blocky</p><input id=lu placeholder=Username><br><input id=lp type=password placeholder=Password><button class=b onclick="login()">Log in</button>`;
-function login(){const u=$('#lu').value.trim(),d=L();if(!d.u[u]||d.u[u].pw!=$('#lp').value)return alert('Wrong username/password. Create your account in Blocky first.');me=u;localStorage.blocky_me=u;go('main')}
-SC.main=()=>`<div class=top>🪙 ${U().coins} BlockCoins</div><h1>Blocky Creator</h1><button class=b onclick="go('cr')">Create</button><button class=b onclick="go('sell')">Sell</button><button class="b s" onclick="me='';delete localStorage.blocky_me;go('login')">Log out</button>`;
+SC.load=()=>`<h1>Blocky Creator</h1><p>Loading...</p>`;
+SC.login=()=>`<h1>Blocky Creator</h1><p>Log in with your Blocky account</p><input id=lu placeholder=Username autocomplete=username><br><input id=lp type=password placeholder=Password autocomplete=current-password onkeydown="if(event.key=='Enter')login()"><button class=b onclick="login()">Log in</button>`;
+async function login(){const u=$('#lu').value.trim(),p=$('#lp').value;if(!u||!p)return;if(!FB)return alert('Could not connect to Firebase. Check your connection and reload.');
+try{await FB.signIn(FB.auth,em(u),p)}catch(e){return alert(e.code=='auth/network-request-failed'?'No connection':'Wrong username or password. Create your account in Blocky first.')}
+const n=await findName(u).catch(()=>null);if(!n){await FB.signOut(FB.auth);return alert('No account data found. Open Blocky and sign in once, then try again.')}
+me=n;localStorage.blocky_me=n;if(!await loadProfile())return alert('Could not load your account.');go('main')}
+async function logout(){try{FB&&await FB.signOut(FB.auth)}catch(e){}me='';PF=null;delete localStorage.blocky_me;go('login')}
+SC.main=()=>`<div class=top>🪙 ${PF.coins} BlockCoins</div><h1>Blocky Creator</h1><button class=b onclick="go('cr')">Create</button><button class=b onclick="go('sell')">Sell</button><button class="b s" onclick="logout()">Log out</button>`;
 SC.cr=()=>X()+`<h2>Create</h2><button class=b onclick="T.k='skin';go('pt')">Skin</button><button class=b onclick="go('ac')">Accessory</button>`;
 SC.ac=()=>X('cr')+`<h2>Accessory</h2>`+Object.keys(SL).map(s=>`<button class=b onclick="T.k='acc';T.s='${s}';go('pt')">${s}</button>`).join('');
 SC.pt=()=>{const sk=T.k=='skin';return X(sk?'cr':'ac')+`<button class="b s top" onclick="save()">Save</button><h2>${sk?'New skin':T.s}</h2>
@@ -41,12 +53,15 @@ for(let a=0;a<PW;a++)for(let b=0;b<PH;b++){x.fillStyle=(a+b)%2?'#ccc':'#eee';x.f
 for(let a=0;a<=PW;a++){x.beginPath();x.moveTo(a*PS,0);x.lineTo(a*PS,c.height);x.stroke()}for(let b=0;b<=PH;b++){x.beginPath();x.moveTo(0,b*PS);x.lineTo(c.width,b*PS);x.stroke()}
 if(T.k=='skin'){x.strokeStyle='#f00';x.lineWidth=2;x.fillStyle='#f00';x.font='14px sans-serif';[['Head',0,0,32,16],['Legs',0,16,16,16],['Body',16,16,24,16],['Arms',40,16,16,16]].forEach(([n,a,b,w,h])=>{x.strokeRect(a*PS,b*PS,w*PS,h*PS);x.fillText(n,a*PS+4,b*PS+16)});x.lineWidth=1;paint($('#pv'),D.toDataURL(),8)}}
 function dl(){const a=document.createElement('a');a.href=D.toDataURL();a.download='blocky_skin.png';a.click()}
-function save(){const n=prompt('Name your '+(T.k=='skin'?'skin':'accessory'))||'My '+T.k,data=D.toDataURL();
-upd((d,u)=>{const it={id:id(),k:T.k,n,data};if(T.k=='acc')Object.assign(it,{s:T.s,w:PW,h:PH});u.saved.push(it);if(T.k=='skin')u.os.push({id:it.id,name:n,data})});go('main')}
-SC.sell=()=>X()+`<div class=top>🪙 ${U().coins} BlockCoins</div><h2>Your saved items</h2><div class=grid>`+(U().saved.map(i=>`<div class=card onclick="pub('${i.id}')"><img src="${i.data}" style="width:${i.k=='skin'?128:80}px"><br>${esc(i.n)}${i.s?' ('+i.s+')':''}</div>`).join('')||'<p>Nothing saved yet</p>')+`</div><div id=md></div>`;
-function pub(i){const it=U().saved.find(a=>a.id==i);$('#md').innerHTML=`<div class=modal><img src="${it.data}" style="width:128px"><h3>${esc(it.n)}</h3>Price in BlockCoins <input id=pr type=number min=0 value=10 style="width:90px"><button class=b onclick="pb('${i}')">Publish</button><button class=b onclick="$('#md').innerHTML=''">Cancel</button></div>`}
-function pb(i){const p=Math.max(0,Math.floor($('#pr').value)||0),d=L(),it=d.u[me].saved.find(a=>a.id==i);if(d.m.some(m=>m.id==i)){alert('Already published');return}d.m.push({...it,p,by:me});S(d);alert('Published to the Blocky marketplace!');go('sell')}
-me&&L().u[me]?go('main'):go('login');
+async function save(){const n=prompt('Name your '+(T.k=='skin'?'skin':'accessory'))||'My '+T.k,data=D.toDataURL();
+try{const r=FB.doc(FB.db,'users',me),u=(await FB.getDoc(r)).data();u.saved=u.saved||[];u.os=u.os||[];const it={id:id(),k:T.k,n,data};if(T.k=='acc')Object.assign(it,{s:T.s,w:PW,h:PH});u.saved.push(it);if(T.k=='skin')u.os.push({id:it.id,name:n,data});
+await FB.updateDoc(r,{saved:u.saved,os:u.os});PF=u}catch(e){console.error(e);return alert('Could not save online ('+(e.code||'error')+')')}go('main')}
+SC.sell=()=>X()+`<div class=top>🪙 ${PF.coins} BlockCoins</div><h2>Your saved items</h2><div class=grid>`+(PF.saved.map(i=>`<div class=card onclick="pub('${i.id}')"><img src="${i.data}" style="width:${i.k=='skin'?128:80}px"><br>${esc(i.n)}${i.s?' ('+i.s+')':''}</div>`).join('')||'<p>Nothing saved yet</p>')+`</div><div id=md></div>`;
+function pub(i){const it=PF.saved.find(a=>a.id==i);$('#md').innerHTML=`<div class=modal><img src="${it.data}" style="width:128px"><h3>${esc(it.n)}</h3>Price in BlockCoins <input id=pr type=number min=0 value=10 style="width:90px"><button class=b onclick="pb('${i}')">Publish</button><button class=b onclick="$('#md').innerHTML=''">Cancel</button></div>`}
+async function pb(i){const p=Math.max(0,Math.floor($('#pr').value)||0),it=PF.saved.find(a=>a.id==i);try{const r=FB.doc(FB.db,'market',i);if((await FB.getDoc(r)).exists()){alert('Already published');return}
+await FB.setDoc(r,JSON.parse(JSON.stringify({...it,p,by:me})))}catch(e){console.error(e);return alert('Could not publish ('+(e.code||'error')+')')}alert('Published to the Blocky marketplace!');go('sell')}
+(async()=>{go('load');try{await initFB()}catch(e){console.error(e);go('login');return alert('Could not connect to Firebase.')}
+try{const u=await FB.authReady;if(u&&me&&u.email==em(me)&&await loadProfile())return go('main')}catch(e){console.error(e)}go('login')})();
 </script>
 </body>
 </html>
