@@ -16,7 +16,6 @@ input{padding:8px;font:inherit;margin:4px}.grid{display:flex;flex-wrap:wrap;gap:
 </style></head><body><div id="ui"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-/* ===== FIREBASE (same project + accounts as Blocky.html) ===== */
 const $=s=>document.querySelector(s),
 id=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6),cv=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c},esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),
 em=u=>u.toLowerCase()+'@blocky.app';
@@ -39,7 +38,7 @@ try{await FB.signIn(FB.auth,em(u),p)}catch(e){return alert(e.code=='auth/network
 const n=await findName(u).catch(()=>null);if(!n){await FB.signOut(FB.auth);return alert('No account data found. Open Blocky and sign in once, then try again.')}
 me=n;localStorage.blocky_me=n;if(!await loadProfile())return alert('Could not load your account.');go('main')}
 async function logout(){try{FB&&await FB.signOut(FB.auth)}catch(e){}me='';PF=null;delete localStorage.blocky_me;go('login')}
-SC.main=()=>`<div class=top>🪙 ${PF.coins} BlockCoins</div><h1>Blocky Creator</h1><button class=b onclick="go('cr')">Create</button><button class=b onclick="go('sell')">Sell</button><button class="b s" onclick="logout()">Log out</button>`;
+SC.main=()=>`<div class=top>🪙 ${PF.coins} BlockCoins</div><h1>Blocky Creator</h1><button class=b onclick="go('cr')">Create</button><button class=b onclick="go('sell')">Sell</button><button class=b s" onclick="logout()">Log out</button>`;
 SC.cr=()=>X()+`<h2>Create</h2><button class=b onclick="T.k='skin';go('pt')">Skin</button><button class=b onclick="go('ac')">Accessory</button>`;
 SC.ac=()=>X('cr')+`<h2>Accessory</h2>`+Object.keys(SL).map(s=>`<button class=b onclick="T.k='acc';T.s='${s}';go('pt')">${s}</button>`).join('');
 SC.pt=()=>{const sk=T.k=='skin';return X(sk?'cr':'ac')+`<button class="b s top" onclick="save()">Save</button><h2>${sk?'New skin':T.s}</h2>
@@ -92,9 +91,9 @@ f=erase?(sk?[255,255,255,255]:[0,0,0,0]):[parseInt(color.slice(1,3),16),parseInt
 const st=[[px,py]];while(st.length){const[u,v]=st.pop();if(u<bx||v<by||u>=bx+bw||v>=by+bh)continue;const i=(v*PW+u)*4;if(a[i]!=t[0]||a[i+1]!=t[1]||a[i+2]!=t[2]||a[i+3]!=t[3])continue;a.set(f,i);st.push([u+1,v],[u-1,v],[u,v+1],[u,v-1])}x.putImageData(im,0,0)}
 function wipe(){if(!confirm('Wipe everything you have painted?'))return;const x=D.getContext('2d');if(T.k=='skin'){x.fillStyle='#fff';x.fillRect(0,0,PW,PH)}else x.clearRect(0,0,PW,PH);refresh()}
 function dl(){const a=document.createElement('a');a.href=D.toDataURL();a.download='blocky_skin.png';a.click()}
-async function save(){const n=prompt('Name your '+(T.k=='skin'?'skin':'accessory'))||'My '+T.k,data=D.toDataURL();
-try{const r=FB.doc(FB.db,'users',me),u=(await FB.getDoc(r)).data();u.saved=u.saved||[];u.os=u.os||[];const it={id:id(),k:T.k,n,data};if(T.k=='acc')Object.assign(it,{s:T.s,w:PW,h:PH});u.saved.push(it);if(T.k=='skin')u.os.push({id:it.id,name:n,data});
-await FB.updateDoc(r,{saved:u.saved,os:u.os});PF=u}catch(e){console.error(e);return alert('Could not save online ('+(e.code||'error')+')')}go('main')}
+function save(){const raw=prompt('Name your '+(T.k=='skin'?'skin':'accessory'))||(T.k=='skin'?'blocky_skin':'blocky_'+(T.s||'accessory').toLowerCase());
+const slug=raw.replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'_')||(T.k=='skin'?'skin':'accessory');
+const a=document.createElement('a');a.href=D.toDataURL('image/png');a.download=slug+'.png';document.body.appendChild(a);a.click();a.remove()}
 SC.sell=()=>X()+`<div class=top>🪙 ${PF.coins} BlockCoins</div><h2>Your saved items</h2><div class=grid>`+(PF.saved.map(i=>`<div class=card onclick="pub('${i.id}')"><img src="${i.data}" style="width:${i.k=='skin'?128:80}px"><br>${esc(i.n)}${i.s?' ('+i.s+')':''}</div>`).join('')||'<p>Nothing saved yet</p>')+`</div><div id=md></div>`;
 function pub(i){const it=PF.saved.find(a=>a.id==i);$('#md').innerHTML=`<div class=modal><img src="${it.data}" style="width:128px"><h3>${esc(it.n)}</h3>Price in BlockCoins <input id=pr type=number min=0 value=10 style="width:90px"><button class=b onclick="pb('${i}')">Publish</button><button class=b onclick="$('#md').innerHTML=''">Cancel</button></div>`}
 async function pb(i){const p=Math.max(0,Math.floor($('#pr').value)||0),it=PF.saved.find(a=>a.id==i);try{const r=FB.doc(FB.db,'market',i);if((await FB.getDoc(r)).exists()){alert('Already published');return}
