@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Blocky Creator</title>
+<link rel="icon" type="image/png" href="Blocky_Creator_Icon.png">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px system-ui,sans-serif;background:#241c16;color:#fff}
+#ui{min-height:100vh;text-align:center;padding:60px 16px 20px}
+.b{display:block;margin:8px auto;min-width:220px;padding:10px 18px;background:#5d8a3a;color:#fff;border:3px solid #2f4a1c;font:inherit;cursor:pointer}.b:hover{background:#79a84d}
+.b.s{display:inline-block;min-width:0;margin:4px}.x{position:fixed;top:10px;left:10px;margin:0!important}.top{position:fixed;top:10px;right:10px;margin:0!important}
+input{padding:8px;font:inherit;margin:4px}.grid{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}.card{background:#3a2e25;padding:8px;cursor:pointer}
+#pc{max-width:100%;cursor:crosshair;touch-action:none;image-rendering:pixelated;border:2px solid #555}canvas.pv,img{image-rendering:pixelated}
+.modal{position:fixed;inset:0;background:#000a;padding-top:15vh}
+</style></head><body><div id="ui"></div>
+<script>
+/* ===== DATA LAYER (swap L/S for Firebase later; same format as Blocky.html) ===== */
+const $=s=>document.querySelector(s),K='blocky_v1',L=()=>JSON.parse(localStorage[K]||'{"u":{},"m":[],"w":[]}'),S=d=>localStorage[K]=JSON.stringify(d),
+id=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6),cv=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c},esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let me=localStorage.blocky_me||'',T={},D,PW,PH,PS,erase=0,color='#d33',down=0;const U=()=>L().u[me],ui=$('#ui'),upd=f=>{const d=L();f(d,d.u[me]);S(d)};
+const SL={Hat:[10,5,3,0],Jacket:[10,12,3,11],Pants:[8,12,4,23],Backpack:[6,8,10,13]},img=s=>new Promise(r=>{const i=new Image;i.onload=()=>r(i);i.src=s});
+async function paint(c,sk,sc){c.width=16*sc;c.height=35*sc;const x=c.getContext('2d');x.imageSmoothingEnabled=false;x.scale(sc,sc);const k=await img(sk),d=(sx,sy,sw,sh,dx,dy)=>x.drawImage(k,sx,sy,sw,sh,dx,dy,sw,sh);
+d(8,8,8,8,4,3);d(20,20,8,12,4,11);d(44,20,4,12,0,11);d(44,20,4,12,12,11);d(4,20,4,12,4,23);d(4,20,4,12,8,23)}
+const X=(t='main')=>`<button class="b s x" onclick="go('${t}')">X</button>`,SC={};
+function go(s,p){ui.innerHTML=SC[s](p);if(s=='pt')start()}
+SC.login=()=>`<h1>Blocky Creator</h1><p>Use the account you made in Blocky</p><input id=lu placeholder=Username><br><input id=lp type=password placeholder=Password><button class=b onclick="login()">Log in</button>`;
+function login(){const u=$('#lu').value.trim(),d=L();if(!d.u[u]||d.u[u].pw!=$('#lp').value)return alert('Wrong username/password. Create your account in Blocky first.');me=u;localStorage.blocky_me=u;go('main')}
+SC.main=()=>`<div class=top>🪙 ${U().coins} BlockCoins</div><h1>Blocky Creator</h1><button class=b onclick="go('cr')">Create</button><button class=b onclick="go('sell')">Sell</button><button class="b s" onclick="me='';delete localStorage.blocky_me;go('login')">Log out</button>`;
+SC.cr=()=>X()+`<h2>Create</h2><button class=b onclick="T.k='skin';go('pt')">Skin</button><button class=b onclick="go('ac')">Accessory</button>`;
+SC.ac=()=>X('cr')+`<h2>Accessory</h2>`+Object.keys(SL).map(s=>`<button class=b onclick="T.k='acc';T.s='${s}';go('pt')">${s}</button>`).join('');
+SC.pt=()=>{const sk=T.k=='skin';return X(sk?'cr':'ac')+`<button class="b s top" onclick="save()">Save</button><h2>${sk?'New skin':T.s}</h2>
+<input type=color value="${color}" oninput="color=this.value;erase=0"> <button class="b s" onclick="erase=1">Eraser</button>${sk?'<button class="b s" onclick="dl()">Download PNG</button>':''}<br>
+<canvas id=pc></canvas>${sk?'<p>Painted skin front view:</p><canvas id=pv class=pv></canvas><p style="opacity:.7">Outlined boxes: head, body, arms, legs. Head front = square at (8,8), body front at (20,20).</p>':'<p style="opacity:.7">Eraser = transparent</p>'}`};
+function start(){const sk=T.k=='skin';PW=sk?64:SL[T.s][0];PH=sk?32:SL[T.s][1];PS=sk?12:Math.floor(480/Math.max(PW,PH));D=cv(PW,PH);if(sk){const x=D.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,64,32)}
+const c=$('#pc');c.width=PW*PS;c.height=PH*PS;const ink=e=>{if(!down)return;const r=c.getBoundingClientRect(),px=Math.floor((e.clientX-r.left)/r.width*PW),py=Math.floor((e.clientY-r.top)/r.height*PH),x=D.getContext('2d');
+if(erase&&!sk)x.clearRect(px,py,1,1);else{x.fillStyle=erase?'#fff':color;x.fillRect(px,py,1,1)}draw()};
+c.onpointerdown=e=>{down=1;ink(e)};c.onpointermove=ink;addEventListener('pointerup',()=>down=0);draw()}
+function draw(){const c=$('#pc'),x=c.getContext('2d');x.imageSmoothingEnabled=false;x.clearRect(0,0,c.width,c.height);
+for(let a=0;a<PW;a++)for(let b=0;b<PH;b++){x.fillStyle=(a+b)%2?'#ccc':'#eee';x.fillRect(a*PS,b*PS,PS,PS)}x.drawImage(D,0,0,c.width,c.height);x.strokeStyle='#0002';
+for(let a=0;a<=PW;a++){x.beginPath();x.moveTo(a*PS,0);x.lineTo(a*PS,c.height);x.stroke()}for(let b=0;b<=PH;b++){x.beginPath();x.moveTo(0,b*PS);x.lineTo(c.width,b*PS);x.stroke()}
+if(T.k=='skin'){x.strokeStyle='#f00';x.lineWidth=2;x.fillStyle='#f00';x.font='14px sans-serif';[['Head',0,0,32,16],['Legs',0,16,16,16],['Body',16,16,24,16],['Arms',40,16,16,16]].forEach(([n,a,b,w,h])=>{x.strokeRect(a*PS,b*PS,w*PS,h*PS);x.fillText(n,a*PS+4,b*PS+16)});x.lineWidth=1;paint($('#pv'),D.toDataURL(),8)}}
+function dl(){const a=document.createElement('a');a.href=D.toDataURL();a.download='blocky_skin.png';a.click()}
+function save(){const n=prompt('Name your '+(T.k=='skin'?'skin':'accessory'))||'My '+T.k,data=D.toDataURL();
+upd((d,u)=>{const it={id:id(),k:T.k,n,data};if(T.k=='acc')Object.assign(it,{s:T.s,w:PW,h:PH});u.saved.push(it);if(T.k=='skin')u.os.push({id:it.id,name:n,data})});go('main')}
+SC.sell=()=>X()+`<div class=top>🪙 ${U().coins} BlockCoins</div><h2>Your saved items</h2><div class=grid>`+(U().saved.map(i=>`<div class=card onclick="pub('${i.id}')"><img src="${i.data}" style="width:${i.k=='skin'?128:80}px"><br>${esc(i.n)}${i.s?' ('+i.s+')':''}</div>`).join('')||'<p>Nothing saved yet</p>')+`</div><div id=md></div>`;
+function pub(i){const it=U().saved.find(a=>a.id==i);$('#md').innerHTML=`<div class=modal><img src="${it.data}" style="width:128px"><h3>${esc(it.n)}</h3>Price in BlockCoins <input id=pr type=number min=0 value=10 style="width:90px"><button class=b onclick="pb('${i}')">Publish</button><button class=b onclick="$('#md').innerHTML=''">Cancel</button></div>`}
+function pb(i){const p=Math.max(0,Math.floor($('#pr').value)||0),d=L(),it=d.u[me].saved.find(a=>a.id==i);if(d.m.some(m=>m.id==i)){alert('Already published');return}d.m.push({...it,p,by:me});S(d);alert('Published to the Blocky marketplace!');go('sell')}
+me&&L().u[me]?go('main'):go('login');
+</script>
+</body>
+</html>
